@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard AgriFlow</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #FFFFFF;
+            --card-bg: #FFFFFF;
+            --text-main: #1e392a;
+            --text-muted: #555755;
+            --accent-lime: #9ACD32;
+            --gauge-bg: #e9ecef;
+            --grid-line: #e0e0e0;
+        }
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main); 
+        }
+        .card-sensor,
+        .card-control {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08); 
+            text-align: center;
+            padding: 1.5rem;
+            background-color: var(--card-bg);
+        }
+        .card-icon {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            color: var(--accent-lime); 
+        }
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-main); 
+        }
+        h1, h3 { color: var(--text-main); }
+        #statusPompa { color: var(--text-muted); }
+        .gauge-container {
+            width: 100%;
+            max-width: 250px;
+            margin: 0 auto;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 26px; width: 26px;
+            left: 4px; bottom: 4px; background-color: white;
+            transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: var(--accent-lime); 
+        }
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        .switch.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container my-5">
+        <h1 class="text-center mb-4" style="font-weight: 300;">
+            <i class="fas fa-leaf"></i> Dashboard AgriFlow
+        </h1>
+        <div id="alertContainer" class="mb-4"></div>
+        <div class="row g-4">
+            <div class="col-lg-3 col-md-6">
+                <div class="card card-sensor">
+                    <div class="card-icon" style="color: #fd7e14;">
+                        <i class="fas fa-temperature-half"></i>
+                    </div>
+                    <h2 class="card-title">Suhu Udara</h2>
+                    <div class="gauge-container">
+                        <canvas id="gaugeSuhu"></canvas>
+                    </div>
+                    <h3 id="textSuhu" class="mt-2">-- °C</h3>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="card card-sensor">
+                    <div class="card-icon" style="color: #0dcaf0;">
+                        <i class="fas fa-tint"></i>
+                    </div>
+                    <h2 class="card-title">Kelembapan Udara</h2>
+                    <div class="gauge-container">
+                        <canvas id="gaugeUdara"></canvas>
+                    </div>
+                    <h3 id="textUdara" class="mt-2">-- %</h3>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="card card-sensor">
+                    <div class="card-icon" style="color: #8B4513;">
+                        <i class="fas fa-mountain-sun"></i>
+                    </div>
+                    <h2 class="card-title">Kelembapan Tanah</h2>
+                    <div class="gauge-container">
+                        <canvas id="gaugeTanah"></canvas>
+                    </div>
+                    <h3 id="textTanah" class="mt-2">-- %</h3>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="card card-sensor">
+                    <div class="card-icon" style="color: #0d6efd;">
+                        <i class="fas fa-ruler-vertical"></i>
+                    </div>
+                    <h2 class="card-title">Ketinggian Air</h2>
+                    <div class="gauge-container">
+                        <canvas id="gaugeAir"></canvas>
+                    </div>
+                    <h3 id="textAir" class="mt-2">-- cm</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mt-3">
+            
+            <div class="col-lg-4">
+                <div class="card card-control">
+                    <h2 class="card-title mb-3">
+                        <i class="fas fa-faucet-drip"></i> Kontrol Pompa Air
+                    </h2>
+
+                    <div class="btn-group mb-3" role="group">
+                        <input type="radio" class="btn-check" name="modeKontrol" id="modeOtomatis" autocomplete="off">
+                        <label class="btn btn-outline-success" for="modeOtomatis">Otomatis</label>
+                    
+                        <input type="radio" class="btn-check" name="modeKontrol" id="modeManual" autocomplete="off" checked>
+                        <label class="btn btn-outline-primary" for="modeManual">Manual</label>
+                    </div>
+
+                    <p id="statusPompa" class="mb-2 fs-5 text-muted">Status: Mati</p>
+                    
+                    <label class="switch mx-auto mt-2" id="labelTogglePompa">
+                        <input type="checkbox" id="togglePompa">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card card-control">
+                    <h2 class="card-title mb-3">
+                        <i class="fas fa-chart-line"></i> Grafik Real-time (20 data terakhir)
+                    </h2>
+                    <canvas id="realtimeChart" style="height: 300px; width: 100%;"></canvas>
+                </div>
+            </div>
+        </div>
+
+    </div> <script>
+    // --- GANTI URL INI ---
+    const API_URL_DATA = 'http://ALAMAT_IP_NODE_RED:1880/api/data-terbaru'; 
+    const API_URL_KONTROL = 'http://ALAMAT_IP_NODE_RED:1880/api/kontrol-pompa';
+    const MAX_DATA_POINTS = 20;
+
+    // --- WARNA TEMA ---
+    const WARNA_TEKS_UTAMA = '#1e392a';  
+    const WARNA_AKSEN = '#9ACD32';       
+    const WARNA_GAUGE_BG = '#e9ecef';     
+    const WARNA_GRID = '#e0e0e0';        
+    const WARNA_TEKS_MUTED = '#555755';  
+
+    // --- AMBIL ELEMEN PENTING ---
+    const pompaToggle = document.getElementById('togglePompa');
+    const pompaToggleLabel = document.getElementById('labelTogglePompa');
+    const modeOtomatis = document.getElementById('modeOtomatis');
+    const modeManual = document.getElementById('modeManual');
+    const statusLabel = document.getElementById('statusPompa');
+
+    // --- FUNGSI GAUGE ---
+    function createGauge(ctx, label, max) {
+        return new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [0, max], 
+                    backgroundColor: [WARNA_AKSEN, WARNA_GAUGE_BG],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true, rotation: -90, circumference: 180, cutout: '70%',
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                animation: { duration: 500 }
+            }
+        });
+    }
+    const gaugeSuhu = createGauge(document.getElementById('gaugeSuhu'), 'Suhu', 50);
+    const gaugeUdara = createGauge(document.getElementById('gaugeUdara'), 'Udara', 100);
+    const gaugeTanah = createGauge(document.getElementById('gaugeTanah'), 'Tanah', 100);
+    const gaugeAir = createGauge(document.getElementById('gaugeAir'), 'Air', 40);
+
+    // --- FUNGSI LINE CHART ---
+    function createLineChart() {
+        const ctx = document.getElementById('realtimeChart').getContext('2d');
+        return new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [], 
+                datasets: [
+                    { label: 'Suhu (°C)', data: [], borderColor: '#fd7e14', tension: 0.1 },
+                    { label: 'Kelembapan Udara (%)', data: [], borderColor: '#0dcaf0', tension: 0.1 },
+                    { label: 'Kelembapan Tanah (%)', data: [], borderColor: WARNA_AKSEN, tension: 0.1 },
+                    { label: 'Ketinggian Air (cm)', data: [], borderColor: '#0d6efd', tension: 0.1 }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { color: WARNA_TEKS_UTAMA }, 
+                        grid: { color: WARNA_GRID } 
+                    },
+                    x: {
+                        ticks: { display: false, color: WARNA_TEKS_UTAMA }, 
+                        grid: { color: WARNA_GRID } 
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: WARNA_TEKS_UTAMA } 
+                    }
+                }
+            }
+        });
+    }
+    const lineChart = createLineChart();
+
+    // --- FUNGSI TAMPILKAN ALERT ---
+    function tampilkanAlert(tipe, pesan, idAlert) {
+        const container = document.getElementById('alertContainer');
+        
+        // Cek apakah alert dengan ID ini sudah ada agar tidak duplikat
+        if (!document.getElementById(idAlert)) {
+            const alertDiv = document.createElement('div');
+            alertDiv.id = idAlert; // ID unik untuk alert ini
+            alertDiv.className = `alert alert-${tipe} alert-dismissible fade show shadow-sm`;
+            alertDiv.role = 'alert';
+            alertDiv.innerHTML = `
+                <strong><i class="fas fa-exclamation-triangle"></i> Perhatian:</strong> ${pesan}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+            container.appendChild(alertDiv);
+        }
+    }
+
+    // --- FUNGSI HAPUS ALERT (Jika kondisi sudah normal) ---
+    function hapusAlert(idAlert) {
+        const existingAlert = document.getElementById(idAlert);
+        if (existingAlert) {
+            existingAlert.remove();
+        }
+    }
+
+    // --- LOGIKA CEK KONDISI BAHAYA ---
+    function cekKondisiBahaya(data) {
+        // 1. Cek Tanah Kering (Misal batasnya 30%)
+        if (data.tanah < 30) {
+            tampilkanAlert('danger', `Kelembapan tanah kritis (${data.tanah}%)! Segera nyalakan pompa.`, 'alert-tanah');
+        } else {
+            hapusAlert('alert-tanah'); // Hapus warning jika tanah sudah basah
+        }
+
+        // 2. Cek Air Habis (Misal batasnya 10cm)
+        if (data.air < 10) {
+            tampilkanAlert('warning', `Stok air menipis (sisa ${data.air} cm). Isi ulang tangki.`, 'alert-air');
+        } else {
+            hapusAlert('alert-air');
+        }
+    }
+
+    // --- FUNGSI UPDATE DATA SENSOR ---
+    function updateGauge(chart, value, max) {
+        value = Math.min(Math.max(value, 0), max); 
+        chart.data.datasets[0].data[0] = value;
+        chart.data.datasets[0].data[1] = max - value;
+        chart.update();
+    }
+    function updateLineChart(chart, newData) {
+        const now = new Date();
+        const timestamp = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        
+        chart.data.labels.push(timestamp);
+        chart.data.datasets[0].data.push(newData.suhu);
+        chart.data.datasets[1].data.push(newData.udara);
+        chart.data.datasets[2].data.push(newData.tanah);
+        chart.data.datasets[3].data.push(newData.air);
+
+        if (chart.data.labels.length > MAX_DATA_POINTS) {
+            chart.data.labels.shift();
+            chart.data.datasets.forEach((dataset) => {
+                dataset.data.shift();
+            });
+        }
+        chart.update();
+    }
+    async function ambilDataSensor() {
+        try {
+            const response = await fetch(API_URL_DATA);
+            if (!response.ok) throw new Error('Gagal mengambil data');
+            
+            const data = await response.json(); 
+            
+            updateGauge(gaugeSuhu, data.suhu, 50);
+            document.getElementById('textSuhu').innerText = `${data.suhu} °C`;
+            updateGauge(gaugeUdara, data.udara, 100);
+            document.getElementById('textUdara').innerText = `${data.udara} %`;
+            updateGauge(gaugeTanah, data.tanah, 100);
+            document.getElementById('textTanah').innerText = `${data.tanah} %`;
+            updateGauge(gaugeAir, data.air, 40);
+            document.getElementById('textAir').innerText = `${data.air} cm`;
+            updateLineChart(lineChart, data);
+
+        } catch (error) {
+            console.error("Error mengambil data sensor:", error);
+        }
+    }
+
+    async function ambilDataSensor() {
+        try {
+            const response = await fetch(API_URL_DATA);
+            if (!response.ok) throw new Error('Gagal mengambil data');
+            
+            const data = await response.json(); 
+            
+            // ... (Update Gauge dan Teks yang lama biarkan saja) ...
+            updateGauge(gaugeSuhu, data.suhu, 50);
+            document.getElementById('textSuhu').innerText = `${data.suhu} °C`;
+            // ... dst ...
+
+            updateLineChart(lineChart, data);
+            
+            // --- TAMBAHAN BARU DI SINI ---
+            cekKondisiBahaya(data); 
+            // -----------------------------
+
+        } catch (error) {
+            console.error("Error mengambil data sensor:", error);
+        }
+    }
+
+    // --- FUNGSI KONTROL POMPA (LOGIKA FINAL DIPERBAIKI) ---
+    async function kontrolPompa(status, enableRollback = false) { 
+        try {
+            const response = await fetch(API_URL_KONTROL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: status })
+            });
+            
+            if (!response.ok) throw new Error('Gagal mengirim perintah');
+            
+            console.log(`Perintah ${status} terkirim`);
+            
+            // PERBAIKAN 1: Status HANYA untuk pompa
+            if (status === 'ON') {
+                statusLabel.innerText = 'Status: Menyala';
+                statusLabel.style.color = WARNA_AKSEN;
+            } else if (status === 'OFF') {
+                statusLabel.innerText = 'Status: Mati';
+                statusLabel.style.color = WARNA_TEKS_MUTED;
+            }
+            // Teks 'AUTO' atau 'MANUAL' tidak lagi diatur di sini
+            
+        } catch (error) {
+            console.error("Error kontrol pompa:", error);
+            statusLabel.innerText = 'Status: Gagal kirim perintah';
+            statusLabel.style.color = '#dc3545'; // Warna error
+            
+            // PERBAIKAN 2: Rollback dikembalikan ke logika awal (yang benar)
+            // Ini HANYA akan aktif jika 'enableRollback' adalah true
+            if (enableRollback) {
+                // Balikkan posisi toggle ke posisi semula
+                pompaToggle.checked = !pompaToggle.checked; 
+            }
+        }
+    }
+
+    // --- EVENT LISTENER MODE KONTROL (LOGIKA DIPERBAIKI) ---
+    modeOtomatis.addEventListener('change', () => {
+        pompaToggle.disabled = true; 
+        pompaToggleLabel.classList.add('disabled'); 
+        kontrolPompa('AUTO'); // Kirim status AUTO, tapi 'enableRollback' false
+        
+        // PERBAIKAN 3: Ubah status teks saat pindah mode
+        statusLabel.innerText = "Status: Mode Otomatis";
+        statusLabel.style.color = "#0d6efd"; // Biru
+    });
+
+    modeManual.addEventListener('change', () => {
+        pompaToggle.disabled = false; 
+        pompaToggleLabel.classList.remove('disabled'); 
+        
+        // Selalu paksa toggle ke posisi OFF secara visual
+        pompaToggle.checked = false; 
+        
+        // Selalu kirim perintah 'OFF' sebagai default, 'enableRollback' false
+        kontrolPompa('OFF'); 
+        // Fungsi kontrolPompa('OFF') akan otomatis mengubah teks
+        // statusLabel ke "Status: Mati"
+    });
+
+
+    // --- EVENT LISTENER TOGGLE (LOGIKA DIPERBAIKI) ---
+    pompaToggle.addEventListener('change', function() {
+        if (modeManual.checked) {
+            if (this.checked) {
+                // 'enableRollback' disetel ke true
+                kontrolPompa('ON', true);
+            } else {
+                // 'enableRollback' disetel ke true
+                kontrolPompa('OFF', true);
+S            }
+        }
+    });
+
+    // --- INISIALISASI HALAMAN (LOGIKA DIPERBAIKI) ---
+    function init() {
+        modeManual.checked = true;
+        pompaToggle.checked = false;
+        pompaToggle.disabled = false;
+        
+        // PERBAIKAN: Status awal yang benar
+        statusLabel.innerText = "Status: Mati";
+        statusLabel.style.color = WARNA_TEKS_MUTED;
+
+        ambilDataSensor();
+        setInterval(ambilDataSensor, 5000); 
+    }
+    
+    // Jalankan inisialisasi
+    init();
+
+    </script>
+</body>
+</html>
